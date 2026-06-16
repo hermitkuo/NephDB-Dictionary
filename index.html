@@ -31,6 +31,8 @@
   .chip{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--muted);
     padding:4px 11px;border-radius:999px;font-size:13px;user-select:none}
   .chip.on{color:#fff;border-color:transparent}
+  .chip kbd{font:11px ui-monospace,Menlo,monospace;opacity:.7;padding:0 4px;border:1px solid currentColor;
+    border-radius:4px;margin-left:2px}
   .chip.on[data-t="all"]{background:var(--accent)}
   .chip.on[data-t="檢驗"]{background:var(--tag-lab)}
   .chip.on[data-t="檢查"]{background:var(--tag-exam)}
@@ -73,16 +75,16 @@
     <div class="searchbar">
       <span class="ico">🔍</span>
       <input id="q" type="search" autocomplete="off" autofocus
-        placeholder="輸入代碼或名稱（中英皆可，可多關鍵字以空格分隔）…">
+        placeholder="輸入代碼或名稱… 開頭打 lab / dx / drug / exam 可先篩類別（例：lab cre）">
       <button id="clear" title="清除 (Esc)" hidden>✕</button>
     </div>
     <div class="filters" id="filters">
       <span class="chip on" data-t="all">全部</span>
-      <span class="chip" data-t="檢驗">檢驗</span>
-      <span class="chip" data-t="檢查">檢查</span>
-      <span class="chip" data-t="藥物">藥物</span>
-      <span class="chip" data-t="診斷">診斷</span>
-      <span class="chip" data-t="透析中給藥">透析中給藥</span>
+      <span class="chip" data-t="檢驗">檢驗 <kbd>lab</kbd></span>
+      <span class="chip" data-t="檢查">檢查 <kbd>exam</kbd></span>
+      <span class="chip" data-t="藥物">藥物 <kbd>drug</kbd></span>
+      <span class="chip" data-t="診斷">診斷 <kbd>dx</kbd></span>
+      <span class="chip" data-t="透析中給藥">透析中給藥 <kbd>dialysis</kbd></span>
       <span class="meta" id="meta">載入中…</span>
     </div>
   </div>
@@ -110,7 +112,17 @@
   const $meta = document.getElementById('meta');
   const $clear = document.getElementById('clear');
   const $toast = document.getElementById('toast');
-  let typeFilter = 'all';
+  let chipFilter = 'all';   // 由 chip 點選的篩選（輸入框前綴關鍵字會覆蓋它）
+
+  // 輸入框前綴關鍵字 → 類別（打 "lab cre" 即先篩檢驗再查 cre，免點選）
+  const PREFIX = {
+    lab:'檢驗', labs:'檢驗', 檢驗:'檢驗',
+    dx:'診斷', dxs:'診斷', diag:'診斷', icd:'診斷', 診斷:'診斷',
+    drug:'藥物', drugs:'藥物', med:'藥物', meds:'藥物', 藥:'藥物', 藥物:'藥物',
+    exam:'檢查', exams:'檢查', 檢查:'檢查',
+    dial:'透析中給藥', dialysis:'透析中給藥', 透析:'透析中給藥',
+    all:'all', 全部:'all'
+  };
 
   // 密度受限的子序列：t 的字元依序出現在 s 中，且涵蓋區間夠緊湊
   // （英文錯字/缺字容忍，但不會在長句子裡亂湊出誤匹配）
@@ -137,12 +149,10 @@
     return s;
   }
 
-  function search(query){
-    const q = query.trim().toLowerCase();
-    const tokens = q ? q.split(/\s+/) : [];
+  function search(tokens, filter){
     const out = [];
     for (const e of DICT){
-      if (typeFilter!=='all' && e.t!==typeFilter) continue;
+      if (filter!=='all' && e.t!==filter) continue;
       let score;
       if (tokens.length===0){
         score = 0; // 空查詢：依預設熱門排序
@@ -231,17 +241,34 @@
   }
   function fmt(n){ return (n||0).toLocaleString('en-US'); }
 
+  function syncChips(filter){
+    for (const c of document.querySelectorAll('.chip'))
+      c.classList.toggle('on', c.dataset.t===filter);
+  }
+
+  // 解析輸入：若第一個詞是前綴關鍵字(lab/dx/drug/exam/dialysis)，取為類別篩選並移除該詞
+  function parseQuery(){
+    let tokens = $q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let filter = chipFilter;
+    let prefixed = false;
+    if (tokens.length && Object.prototype.hasOwnProperty.call(PREFIX, tokens[0])){
+      filter = PREFIX[tokens[0]];
+      tokens = tokens.slice(1);
+      prefixed = true;
+    }
+    return { tokens, filter, prefixed };
+  }
+
   let raf=0;
   function run(){
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(()=>{
-      const query = $q.value;
-      const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const { tokens, filter } = parseQuery();
+      syncChips(filter);
       const t0 = performance.now();
-      const matches = search(query);
+      const matches = search(tokens, filter);
       render(matches, tokens);
-      $clear.hidden = !query;
-      // 把查詢時間附在 meta（可選）
+      $clear.hidden = !$q.value;
       const ms = (performance.now()-t0).toFixed(0);
       $meta.title = `搜尋 ${ms} ms`;
     });
@@ -253,8 +280,11 @@
 
   document.getElementById('filters').addEventListener('click', e=>{
     const chip = e.target.closest('.chip'); if(!chip) return;
-    typeFilter = chip.dataset.t;
-    for (const c of document.querySelectorAll('.chip')) c.classList.toggle('on', c===chip);
+    chipFilter = chip.dataset.t;
+    // 若輸入框開頭是前綴關鍵字，移除它以免覆蓋此次點選
+    const m = $q.value.match(/^\s*(\S+)(\s+|$)/);
+    if (m && Object.prototype.hasOwnProperty.call(PREFIX, m[1].toLowerCase()))
+      $q.value = $q.value.slice(m[0].length);
     run();
   });
 
