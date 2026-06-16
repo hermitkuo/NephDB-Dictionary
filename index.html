@@ -115,12 +115,14 @@
   let chipFilter = 'all';   // 由 chip 點選的篩選（輸入框前綴關鍵字會覆蓋它）
 
   // 輸入框前綴關鍵字 → 類別（打 "lab cre" 即先篩檢驗再查 cre，免點選）
+  // 值為類別陣列；drug 同時涵蓋「藥物」與「透析中給藥」
+  const DRUGS = ['藥物','透析中給藥'];
   const PREFIX = {
-    lab:'檢驗', labs:'檢驗', 檢驗:'檢驗',
-    dx:'診斷', dxs:'診斷', diag:'診斷', icd:'診斷', 診斷:'診斷',
-    drug:'藥物', drugs:'藥物', med:'藥物', meds:'藥物', 藥:'藥物', 藥物:'藥物',
-    exam:'檢查', exams:'檢查', 檢查:'檢查',
-    dial:'透析中給藥', dialysis:'透析中給藥', 透析:'透析中給藥',
+    lab:['檢驗'], labs:['檢驗'], 檢驗:['檢驗'],
+    dx:['診斷'], dxs:['診斷'], diag:['診斷'], icd:['診斷'], 診斷:['診斷'],
+    drug:DRUGS, drugs:DRUGS, med:DRUGS, meds:DRUGS, 藥:DRUGS, 藥物:DRUGS,
+    exam:['檢查'], exams:['檢查'], 檢查:['檢查'],
+    dial:['透析中給藥'], dialysis:['透析中給藥'], 透析:['透析中給藥'],
     all:'all', 全部:'all'
   };
 
@@ -152,7 +154,7 @@
   function search(tokens, filter){
     const out = [];
     for (const e of DICT){
-      if (filter!=='all' && e.t!==filter) continue;
+      if (filter!=='all' && filter.indexOf(e.t)<0) continue;
       let score;
       if (tokens.length===0){
         score = 0; // 空查詢：依預設熱門排序
@@ -242,8 +244,11 @@
   function fmt(n){ return (n||0).toLocaleString('en-US'); }
 
   function syncChips(filter){
-    for (const c of document.querySelectorAll('.chip'))
-      c.classList.toggle('on', c.dataset.t===filter);
+    for (const c of document.querySelectorAll('.chip')){
+      const t = c.dataset.t;
+      const on = filter==='all' ? t==='all' : filter.indexOf(t)>=0;
+      c.classList.toggle('on', on);
+    }
   }
 
   // 解析輸入：若第一個詞是前綴關鍵字(lab/dx/drug/exam/dialysis)，取為類別篩選並移除該詞
@@ -280,7 +285,7 @@
 
   document.getElementById('filters').addEventListener('click', e=>{
     const chip = e.target.closest('.chip'); if(!chip) return;
-    chipFilter = chip.dataset.t;
+    chipFilter = chip.dataset.t==='all' ? 'all' : [chip.dataset.t];
     // 若輸入框開頭是前綴關鍵字，移除它以免覆蓋此次點選
     const m = $q.value.match(/^\s*(\S+)(\s+|$)/);
     if (m && Object.prototype.hasOwnProperty.call(PREFIX, m[1].toLowerCase()))
