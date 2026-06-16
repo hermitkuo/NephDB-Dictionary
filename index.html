@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字典黨速查 · nephDB code dictionary</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --txt:#e6e9ef; --muted:#9aa3b2; --accent:#4f8cff; --hit:#ffd54a;
+    --tag-lab:#2dd4bf; --tag-exam:#a78bfa; --tag-drug:#fb7185; --tag-dx:#60a5fa; --tag-dial:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--txt);
+    font:15px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;}
+  header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,var(--bg) 70%,transparent);
+    padding:18px 20px 12px;backdrop-filter:blur(6px)}
+  .wrap{max-width:920px;margin:0 auto}
+  h1{font-size:16px;margin:0 0 10px;font-weight:600;color:var(--muted);letter-spacing:.04em}
+  h1 b{color:var(--txt)}
+  .searchbar{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+  .searchbar:focus-within{border-color:var(--accent)}
+  #q{flex:1;background:transparent;border:0;outline:0;color:var(--txt);font-size:18px}
+  #q::placeholder{color:#5b6473}
+  .ico{color:var(--muted);font-size:18px}
+  #clear{cursor:pointer;color:var(--muted);border:0;background:transparent;font-size:18px;padding:2px 6px;border-radius:6px}
+  #clear:hover{background:var(--panel2);color:var(--txt)}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .chip{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--muted);
+    padding:4px 11px;border-radius:999px;font-size:13px;user-select:none}
+  .chip.on{color:#fff;border-color:transparent}
+  .chip.on[data-t="all"]{background:var(--accent)}
+  .chip.on[data-t="檢驗"]{background:var(--tag-lab)}
+  .chip.on[data-t="檢查"]{background:var(--tag-exam)}
+  .chip.on[data-t="藥物"]{background:var(--tag-drug)}
+  .chip.on[data-t="診斷"]{background:var(--tag-dx)}
+  .chip.on[data-t="透析中給藥"]{background:var(--tag-dial)}
+  .meta{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
+  main{max-width:920px;margin:0 auto;padding:6px 20px 80px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px;margin:8px 0;display:flex;gap:14px;align-items:flex-start}
+  .card:hover{border-color:#3a4150}
+  .codecol{min-width:120px;flex-shrink:0}
+  .code{font:600 16px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--txt);
+    cursor:pointer;display:inline-block;word-break:break-all}
+  .code:hover{color:var(--accent)}
+  .sys{font-size:11px;color:var(--muted);margin-top:2px}
+  .body{flex:1;min-width:0}
+  .name{font-size:16px;font-weight:600}
+  .alias{font-size:13px;color:var(--muted);margin-top:2px;word-break:break-word}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
+  .tag{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--panel2);color:var(--muted)}
+  .tag.type{color:#0b0e13;font-weight:600}
+  .tag.type.檢驗{background:var(--tag-lab)} .tag.type.檢查{background:var(--tag-exam)}
+  .tag.type.藥物{background:var(--tag-drug)} .tag.type.診斷{background:var(--tag-dx)}
+  .tag.type.透析中給藥{background:var(--tag-dial)}
+  .freq{letter-spacing:1px;color:var(--hit)}
+  mark{background:transparent;color:var(--hit);font-weight:700}
+  .empty{color:var(--muted);text-align:center;padding:60px 20px}
+  .hint{color:#5b6473;font-size:13px;text-align:center;padding:8px}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--accent);
+    color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:14px}
+  .toast.show{opacity:1}
+  footer{max-width:920px;margin:0 auto;padding:0 20px 40px;color:#4a5160;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1><b>字典黨速查</b> · nephDB code dictionary</h1>
+    <div class="searchbar">
+      <span class="ico">🔍</span>
+      <input id="q" type="search" autocomplete="off" autofocus
+        placeholder="輸入代碼或名稱（中英皆可，可多關鍵字以空格分隔）…">
+      <button id="clear" title="清除 (Esc)" hidden>✕</button>
+    </div>
+    <div class="filters" id="filters">
+      <span class="chip on" data-t="all">全部</span>
+      <span class="chip" data-t="檢驗">檢驗</span>
+      <span class="chip" data-t="檢查">檢查</span>
+      <span class="chip" data-t="藥物">藥物</span>
+      <span class="chip" data-t="診斷">診斷</span>
+      <span class="chip" data-t="透析中給藥">透析中給藥</span>
+      <span class="meta" id="meta">載入中…</span>
+    </div>
+  </div>
+</header>
+<main id="results"></main>
+<footer>點代碼即可複製 · 資料來源 code_dictionary.csv · 全離線、本機搜尋</footer>
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  const DICT = window.DICT || [];
+  const TYPES = ["檢驗","檢查","藥物","診斷","透析中給藥"];
+  const RENDER_CAP = 300;
+
+  // ---- 預先計算搜尋欄位（lowercase），加速每次查詢 ----
+  for (const e of DICT){
+    e._c = e.c.toLowerCase();
+    e._n = e.n.toLowerCase();
+    e._a = (e.a||[]).map(s=>s.toLowerCase());
+  }
+
+  const $q = document.getElementById('q');
+  const $results = document.getElementById('results');
+  const $meta = document.getElementById('meta');
+  const $clear = document.getElementById('clear');
+  const $toast = document.getElementById('toast');
+  let typeFilter = 'all';
+
+  // 密度受限的子序列：t 的字元依序出現在 s 中，且涵蓋區間夠緊湊
+  // （英文錯字/缺字容忍，但不會在長句子裡亂湊出誤匹配）
+  function subseqTight(s, t){
+    let first=-1, last=-1, i=0;
+    for (let j=0; j<s.length && i<t.length; j++){
+      if (s[j]===t[i]){ if(first<0) first=j; last=j; i++; }
+    }
+    return i===t.length && (last-first+1) <= t.length+3;
+  }
+
+  // 單一 token 對 entry 評分；不命中回傳 -1
+  function tokenScore(e, t){
+    const c=e._c, n=e._n;
+    if (c===t) return 1000;
+    if (n===t) return 950;
+    let s=-1, p;
+    if ((p=c.indexOf(t))===0) s=Math.max(s,640);
+    else if (p>0) s=Math.max(s,420);
+    if ((p=n.indexOf(t))===0) s=Math.max(s,360);
+    else if (p>0) s=Math.max(s,260);
+    for (const a of e._a){ if (a.indexOf(t)>=0){ s=Math.max(s,150); break; } }
+    if (s<0 && t.length>=3 && (subseqTight(c,t) || subseqTight(n,t))) s=60; // fuzzy 後備
+    return s;
+  }
+
+  function search(query){
+    const q = query.trim().toLowerCase();
+    const tokens = q ? q.split(/\s+/) : [];
+    const out = [];
+    for (const e of DICT){
+      if (typeFilter!=='all' && e.t!==typeFilter) continue;
+      let score;
+      if (tokens.length===0){
+        score = 0; // 空查詢：依預設熱門排序
+      } else {
+        score = 0;
+        let ok = true;
+        for (const t of tokens){
+          const ts = tokenScore(e, t);
+          if (ts<0){ ok=false; break; }
+          score += ts;
+        }
+        if (!ok) continue;
+      }
+      // 常用程度 / 記錄數做次要排序
+      score += (e.f||0)*6 + Math.log10((e.nr||0)+1)*4;
+      out.push([score, e]);
+    }
+    out.sort((a,b)=> b[0]-a[0]);
+    return out;
+  }
+
+  function hl(text, tokens){
+    if (!tokens.length) return esc(text);
+    const low = text.toLowerCase();
+    const marks = new Array(text.length).fill(false);
+    for (const t of tokens){
+      let from=0, idx;
+      while ((idx=low.indexOf(t, from))>=0){
+        for (let k=idx;k<idx+t.length;k++) marks[k]=true;
+        from = idx + t.length;
+      }
+    }
+    let res='', open=false;
+    for (let i=0;i<text.length;i++){
+      if (marks[i] && !open){ res+='<mark>'; open=true; }
+      else if (!marks[i] && open){ res+='</mark>'; open=false; }
+      res += esc(text[i]);
+    }
+    if (open) res+='</mark>';
+    return res;
+  }
+  function esc(s){ return s.replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+  function freqStars(f){ return '★'.repeat(f) + '☆'.repeat(5-f); }
+
+  function render(matches, tokens){
+    const total = matches.length;
+    const shown = Math.min(total, RENDER_CAP);
+    if (total===0){
+      $results.innerHTML = '<div class="empty">查無結果</div>';
+      $meta.textContent = '0 筆';
+      return;
+    }
+    let html='';
+    for (let i=0;i<shown;i++){
+      const e = matches[i][1];
+      const sys = e.s ? `<div class="sys">${esc(e.s)}</div>` : '';
+      const alias = (e.a&&e.a.length) ? `<div class="alias">${hl(e.a.join(' · '), tokens)}</div>` : '';
+      const extra = [];
+      if (e.atc) extra.push(`<span class="tag">ATC ${esc(e.atc)}</span>`);
+      if (e.dc) extra.push(`<span class="tag">${esc(e.dc)}</span>`);
+      if (e.sp) extra.push(`<span class="tag">${esc(e.sp)}</span>`);
+      if (e.u) extra.push(`<span class="tag">${esc(e.u)}</span>`);
+      const doms = (e.d&&e.d.length) ? `<span class="tag">${esc(e.d.join('/'))}</span>` : '';
+      html += `<div class="card">
+        <div class="codecol">
+          <span class="code" data-copy="${esc(e.c)}" title="點擊複製">${hl(e.c, tokens)}</span>
+          ${sys}
+        </div>
+        <div class="body">
+          <div class="name">${hl(e.n, tokens)}</div>
+          ${alias}
+          <div class="tags">
+            <span class="tag type ${e.t}">${e.t}</span>
+            ${doms}
+            ${extra.join('')}
+            <span class="tag" title="記錄數 / 病人數(各庫加總)">▦ ${fmt(e.nr)} · 👤 ${fmt(e.np)}</span>
+            <span class="tag freq" title="同類別常用程度 1–5">${freqStars(e.f)}</span>
+          </div>
+        </div>
+      </div>`;
+    }
+    $results.innerHTML = html +
+      (total>shown ? `<div class="hint">僅顯示前 ${shown} 筆，請輸入更精確的關鍵字（共 ${fmt(total)} 筆符合）</div>` : '');
+    $meta.textContent = `${fmt(total)} 筆`;
+  }
+  function fmt(n){ return (n||0).toLocaleString('en-US'); }
+
+  let raf=0;
+  function run(){
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(()=>{
+      const query = $q.value;
+      const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const t0 = performance.now();
+      const matches = search(query);
+      render(matches, tokens);
+      $clear.hidden = !query;
+      // 把查詢時間附在 meta（可選）
+      const ms = (performance.now()-t0).toFixed(0);
+      $meta.title = `搜尋 ${ms} ms`;
+    });
+  }
+
+  $q.addEventListener('input', run);
+  $q.addEventListener('keydown', e=>{ if(e.key==='Escape'){ $q.value=''; run(); } });
+  $clear.addEventListener('click', ()=>{ $q.value=''; $q.focus(); run(); });
+
+  document.getElementById('filters').addEventListener('click', e=>{
+    const chip = e.target.closest('.chip'); if(!chip) return;
+    typeFilter = chip.dataset.t;
+    for (const c of document.querySelectorAll('.chip')) c.classList.toggle('on', c===chip);
+    run();
+  });
+
+  $results.addEventListener('click', e=>{
+    const el = e.target.closest('.code'); if(!el) return;
+    const text = el.dataset.copy;
+    navigator.clipboard?.writeText(text).then(()=>showToast('已複製 '+text))
+      .catch(()=>showToast('已複製 '+text));
+  });
+  let toastT=0;
+  function showToast(msg){
+    $toast.textContent=msg; $toast.classList.add('show');
+    clearTimeout(toastT); toastT=setTimeout(()=>$toast.classList.remove('show'),1200);
+  }
+
+  // 初始
+  $meta.textContent = `${fmt(DICT.length)} 個代碼`;
+  run();
+})();
+</script>
+</body>
+</html>
