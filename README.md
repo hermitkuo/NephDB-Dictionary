@@ -28,13 +28,24 @@
 |---|---|
 | `index.html` | 搜尋頁（內嵌 CSS/JS） |
 | `data.js` | 預先聚合的字典資料（`window.DICT`），由 `build.py` 產生 |
-| `build.py` | 把 `code_dictionary.csv` 聚合成 `data.js` |
+| `build.py` | 把代碼字典主檔聚合成 `data.js` |
 
-`code_dictionary.csv`（原始資料）未納入版控。
+原始 CSV 未納入版控，**本目錄也不再留副本**（2026-09-06，ADR-0014「副本即漂移」）。
+
+## 資料來源
+
+`build.py` 依序尋找，取第一個找到的：
+
+1. 環境變數 `NEPHDB_CODEDICT` 指定的路徑
+2. **工作區主檔** `Space2_Rule/Dictionary/code_dictionary.csv`（SSOT，正常情況走這條）
+3. 本目錄的 `code_dictionary.csv`（供本 repo 單獨 clone、脫離工作區時使用）
+
+執行時會印出 `source:` 實際讀到哪一份，確認沒讀錯副本。
 
 ## 更新資料
 
-每月重跑 nephDB-codedict 取得新的 `code_dictionary.csv` 後：
+主檔由 skill `nephdb-dictionary-update` 每月重跑產生，**不需要手動複製 CSV 過來**。
+主檔更新後直接重跑：
 
 ```bash
 uv run --no-project python3 build.py

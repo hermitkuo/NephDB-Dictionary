@@ -8,10 +8,27 @@
 """
 import csv
 import json
+import os
 from collections import defaultdict
+from pathlib import Path
 
-CSV = "code_dictionary.csv"
-OUT = "data.js"
+_HERE = Path(__file__).resolve().parent
+# 字典主檔（SSOT，ADR-0014）＝ Space2_Rule/Dictionary/code_dictionary.csv。
+# 本目錄不再留副本；優先序：環境變數 → 工作區主檔 → 本地檔（供 repo 單獨 clone 時使用）。
+_MASTER = _HERE.parents[1] / "Space2_Rule" / "Dictionary" / "code_dictionary.csv"
+
+
+def _resolve_csv():
+    env = os.environ.get("NEPHDB_CODEDICT")
+    if env:
+        return Path(env)
+    if _MASTER.exists():
+        return _MASTER
+    return _HERE / "code_dictionary.csv"
+
+
+CSV = _resolve_csv()
+OUT = _HERE / "data.js"
 
 
 def to_int(x):
@@ -86,6 +103,7 @@ def main():
     types = defaultdict(int)
     for e in entries:
         types[e["t"]] += 1
+    print(f"source : {CSV}")
     print(f"entries: {len(entries)}  -> {OUT}")
     print("by type:", dict(types))
 
