@@ -9,7 +9,7 @@
     --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
     --txt:#e6e9ef; --muted:#9aa3b2; --dim:#7b8494; --accent:#4f8cff;
     --hit:#ffd54a; --star:#c9a84a;
-    --tag-lab:#3fc9b8; --tag-exam:#a394ec; --tag-drug:#f2788c; --tag-dx:#6aa3f0; --tag-dial:#eaa024;
+    --tag-lab:#3fc9b8; --tag-exam:#a394ec; --tag-drug:#f2788c; --tag-dx:#6aa3f0; --tag-dial:#eaa024; --tag-order:#8fb85a;
   }
   *{box-sizing:border-box}
   /* 鍵盤導航可見 focus ring（a11y）*/
@@ -42,6 +42,7 @@
   .chip.on[data-t="藥物"]{background:var(--tag-drug)}
   .chip.on[data-t="診斷"]{background:var(--tag-dx)}
   .chip.on[data-t="透析中給藥"]{background:var(--tag-dial)}
+  .chip.on[data-t="醫令"]{background:var(--tag-order)}
   .meta{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
   main{max-width:920px;margin:0 auto;padding:6px 20px 80px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
@@ -60,7 +61,7 @@
   .tag.type{color:#0b0e13;font-weight:600}
   .tag.type.檢驗{background:var(--tag-lab)} .tag.type.檢查{background:var(--tag-exam)}
   .tag.type.藥物{background:var(--tag-drug)} .tag.type.診斷{background:var(--tag-dx)}
-  .tag.type.透析中給藥{background:var(--tag-dial)}
+  .tag.type.透析中給藥{background:var(--tag-dial)} .tag.type.醫令{background:var(--tag-order)}
   .freq{letter-spacing:1px;color:var(--star)}
   mark{background:transparent;color:var(--hit);font-weight:700}
   .empty{color:var(--muted);text-align:center;padding:60px 20px}
@@ -78,7 +79,7 @@
     <div class="searchbar">
       <span class="ico">🔍</span>
       <input id="q" type="search" autocomplete="off" autofocus
-        placeholder="輸入代碼或名稱… 開頭打 lab / dx / drug / exam 可先篩類別（例：lab cre）">
+        placeholder="輸入代碼或名稱… 開頭打 lab / dx / drug / exam / order 可先篩類別（例：lab cre）">
       <button id="clear" title="清除 (Esc)" hidden>✕</button>
     </div>
     <div class="filters" id="filters">
@@ -88,6 +89,7 @@
       <span class="chip" data-t="藥物">藥物 <kbd>drug</kbd></span>
       <span class="chip" data-t="診斷">診斷 <kbd>dx</kbd></span>
       <span class="chip" data-t="透析中給藥">透析中給藥 <kbd>dialysis</kbd></span>
+      <span class="chip" data-t="醫令">醫令 <kbd>order</kbd></span>
       <span class="meta" id="meta">載入中…</span>
     </div>
   </div>
@@ -100,7 +102,7 @@
 <script>
 (function(){
   const DICT = window.DICT || [];
-  const TYPES = ["檢驗","檢查","藥物","診斷","透析中給藥"];
+  const TYPES = ["檢驗","檢查","藥物","診斷","透析中給藥","醫令"];
   const RENDER_CAP = 300;
 
   // ---- 預先計算搜尋欄位（lowercase），加速每次查詢 ----
@@ -126,6 +128,7 @@
     drug:DRUGS, drugs:DRUGS, med:DRUGS, meds:DRUGS, 藥:DRUGS, 藥物:DRUGS,
     exam:['檢查'], exams:['檢查'], 檢查:['檢查'],
     dial:['透析中給藥'], dialysis:['透析中給藥'], 透析:['透析中給藥'],
+    order:['醫令'], orders:['醫令'], 醫令:['醫令'],
     all:'all', 全部:'all'
   };
 
@@ -253,7 +256,7 @@
     }
   }
 
-  // 解析輸入：若第一個詞是前綴關鍵字(lab/dx/drug/exam/dialysis)，取為類別篩選並移除該詞
+  // 解析輸入：若第一個詞是前綴關鍵字(lab/dx/drug/exam/dialysis/order)，取為類別篩選並移除該詞
   function parseQuery(){
     let tokens = $q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let filter = chipFilter;

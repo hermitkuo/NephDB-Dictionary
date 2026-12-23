@@ -4,7 +4,9 @@
 聚合單位：(type, code)。同一代碼跨子庫(CKD/HMD/KTX/PD)、跨來源表的列會合併，
 名稱去重並標記主要名稱(is_primary_name=1)。每月重跑 nephDB-codedict 後重跑本檔即可。
 
-用法：uv run --no-project python3 build.py
+另併入「醫令」類：門診／急診／住院醫令檔的 醫令院內碼＋醫令名稱 去重（需 duckdb）。
+
+用法：uv run --no-project --with duckdb python3 build.py
 """
 import csv
 import json
@@ -29,6 +31,56 @@ def _resolve_csv():
 
 CSV = _resolve_csv()
 OUT = _HERE / "data.js"
+
+# 醫令來源（原始醫令檔，含病人資料，只取 代碼＋名稱，不進版控）
+_ORDERS_DIR = Path(os.environ.get("NEPHDB_ORDERS_DIR", _HERE.parents[2] / "Space1_Data"))
+ORDER_SOURCES = [  # (檔名, 代碼欄, 來源標籤)
+    ("LLM_門診醫令檔.csv", "醫令院內碼", "門診"),
+    ("LLM_急診醫令檔.csv", "醫令院內碼", "急診"),
+    ("CKD_住院醫令.csv", "醫令代碼", "住院"),
+]
+
+
+def load_orders():
+    """醫令院內碼 + 醫令名稱 去重 → 醫令類 entries。找不到檔案或沒裝 duckdb 就跳過。"""
+    found = [(_ORDERS_DIR / f, col, src) for f, col, src in ORDER_SOURCES
+             if (_ORDERS_DIR / f).exists()]
+    if not found:
+        print(f"orders : 找不到醫令檔（{_ORDERS_DIR}），略過醫令類")
+        return []
+    try:
+        import duckdb
+    except ImportError:
+        print("orders : 未安裝 duckdb，略過醫令類（用 uv run --with duckdb）")
+        return []
+    union = " UNION ALL ".join(
+        f"SELECT trim(\"{col}\") AS code, trim(\"醫令名稱\") AS name, '{src}' AS src "
+        f"FROM read_csv('{str(path).replace(chr(39), chr(39)*2)}', all_varchar=true)"
+        for path, col, src in found)
+    rows = duckdb.sql(f"""
+        WITH o AS ({union}),
+        p AS (SELECT code, name, count(*) AS n, list(DISTINCT src) AS srcs
+              FROM o WHERE code <> '' AND name <> '' GROUP BY code, name),
+        c AS (SELECT code, sum(n) AS n_code FROM p GROUP BY code)
+        SELECT p.code, p.name, p.n, p.srcs, c.n_code,
+               ntile(5) OVER (ORDER BY c.n_code) AS f
+        FROM p JOIN c USING (code)
+    """).fetchall()
+
+    by_code = defaultdict(list)
+    for code, name, n, srcs, n_code, f in rows:
+        by_code[code].append((name, n, srcs, n_code, f))
+    out = []
+    for code, items in by_code.items():
+        items.sort(key=lambda x: -x[1])
+        doms = sorted({s for it in items for s in it[2]}, key=["門診", "急診", "住院"].index)
+        out.append((items[0][3], {
+            "t": "醫令", "c": code, "s": "院內醫令", "n": items[0][0],
+            "a": [it[0] for it in items[1:]], "d": doms,
+            "f": max(it[4] for it in items),  # ntile 以代碼為單位，同代碼各列相同
+        }))
+    print(f"orders : {len(out)} 個醫令碼 <- {', '.join(f.name for f, _, _ in found)}")
+    return out
 
 
 def to_int(x):
@@ -87,6 +139,8 @@ def main():
             if val:
                 e[key] = val
         entries.append((n_records, e))
+
+    entries.extend(load_orders())
 
     # 預設排序：常用程度(freq) 高者在前，再依記錄數。
     # 記錄數／病人數只用來排序，不寫進 data.js（公開網頁不揭露院內使用量與小人數）。
