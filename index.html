@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>字典黨速查 · nephDB code dictionary</title>
+<title>代碼速查 · nephDB code dictionary</title>
 <style>
   :root{
     --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
@@ -74,7 +74,7 @@
 <body>
 <header>
   <div class="wrap">
-    <h1><b>字典黨速查</b> · nephDB code dictionary</h1>
+    <h1><b>代碼速查</b> · nephDB code dictionary</h1>
     <div class="searchbar">
       <span class="ico">🔍</span>
       <input id="q" type="search" autocomplete="off" autofocus
@@ -171,8 +171,8 @@
         }
         if (!ok) continue;
       }
-      // 常用程度 / 記錄數做次要排序
-      score += (e.f||0)*6 + Math.log10((e.nr||0)+1)*4;
+      // 常用程度做次要排序；同分維持 data.js 預排順序（已依記錄數排好，sort 為穩定排序）
+      score += (e.f||0)*6;
       out.push([score, e]);
     }
     out.sort((a,b)=> b[0]-a[0]);
@@ -234,7 +234,6 @@
             <span class="tag type ${e.t}">${e.t}</span>
             ${doms}
             ${extra.join('')}
-            <span class="tag" title="記錄數 / 病人數(各庫加總)">▦ ${fmt(e.nr)} · 👤 ${fmt(e.np)}</span>
             <span class="tag freq" title="同類別常用程度 1–5">${freqStars(e.f)}</span>
           </div>
         </div>

@@ -13,9 +13,9 @@ from collections import defaultdict
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
-# 字典主檔（SSOT，ADR-0014）＝ Space2_Rule/Dictionary/code_dictionary.csv。
+# 字典主檔（SSOT，ADR-0014）＝ Space2_Rule/代碼字典/code_dictionary.csv。
 # 本目錄不再留副本；優先序：環境變數 → 工作區主檔 → 本地檔（供 repo 單獨 clone 時使用）。
-_MASTER = _HERE.parents[1] / "Space2_Rule" / "Dictionary" / "code_dictionary.csv"
+_MASTER = _HERE.parent / "code_dictionary.csv"
 
 
 def _resolve_csv():
@@ -68,7 +68,6 @@ def main():
 
         domains = sorted({r["domain"] for r in rows if r["domain"]})
         n_records = sum(to_int(r["n_records"]) for r in rows)
-        n_patients = sum(to_int(r["n_patients"]) for r in rows)
         freq = max((to_int(r["freq_rank"]) for r in rows), default=0)
 
         first = rows[0]
@@ -79,8 +78,6 @@ def main():
             "n": primary,
             "a": aliases,
             "d": domains,
-            "nr": n_records,
-            "np": n_patients,
             "f": freq,
         }
         # 選填欄位（取第一個非空值）
@@ -89,10 +86,12 @@ def main():
             val = next((r[col].strip() for r in rows if r.get(col, "").strip()), "")
             if val:
                 e[key] = val
-        entries.append(e)
+        entries.append((n_records, e))
 
-    # 預設排序：常用程度(freq) 高者在前，再依記錄數
-    entries.sort(key=lambda e: (-e["f"], -e["nr"]))
+    # 預設排序：常用程度(freq) 高者在前，再依記錄數。
+    # 記錄數／病人數只用來排序，不寫進 data.js（公開網頁不揭露院內使用量與小人數）。
+    entries.sort(key=lambda x: (-x[1]["f"], -x[0]))
+    entries = [e for _, e in entries]
 
     payload = json.dumps(entries, ensure_ascii=False, separators=(",", ":"))
     with open(OUT, "w", encoding="utf-8") as f:

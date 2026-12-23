@@ -37,7 +37,7 @@
 `build.py` 依序尋找，取第一個找到的：
 
 1. 環境變數 `NEPHDB_CODEDICT` 指定的路徑
-2. **工作區主檔** `Space2_Rule/Dictionary/code_dictionary.csv`（SSOT，正常情況走這條）
+2. **工作區主檔** `Space2_Rule/代碼字典/code_dictionary.csv`（SSOT，正常情況走這條）
 3. 本目錄的 `code_dictionary.csv`（供本 repo 單獨 clone、脫離工作區時使用）
 
 執行時會印出 `source:` 實際讀到哪一份，確認沒讀錯副本。
