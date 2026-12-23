@@ -1,6 +1,6 @@
 # NephDB Dictionary 速查
 
-輸入代碼或名稱即可**模糊搜尋** nephDB 的代碼字典（檢驗 / 檢查 / 藥物 / 診斷 / 透析中給藥 / 醫令）。
+輸入代碼或名稱即可**模糊搜尋** nephDB 的代碼字典（檢驗 / 檢查 / 藥物 / 診斷 / 透析中給藥 / 醫令 / 健保）。
 全離線、本機搜尋，單檔網頁，無需後端。
 
 ## 使用方式
@@ -56,13 +56,24 @@
 - 常用程度＝依開立次數分五等（ntile）；次數本身不寫進 `data.js`
 - 原始醫令檔含病人資料，不進版控；可用環境變數 `NEPHDB_ORDERS_DIR` 指定目錄。找不到檔案時略過醫令類
 
+### 健保支付標準
+
+來源：健保署「醫療服務給付項目及支付標準」（[data.gov.tw 174450](https://data.gov.tw/dataset/174450)，政府資料開放授權條款第1版，每日更新），
+存於工作區 `Space2_Rule/代碼字典/健保支付標準_診療項目.csv`（`NEPHDB_NHI` 可改路徑）。
+
+- 醫令／檢查／檢驗代碼與健保代碼相同者，加註健保中文／英文名稱與支付點數（網頁上「健保」小標）
+- 院內資料沒出現的健保代碼，另列為「健保」類（搜尋前綴 `nhi`）
+- 同代碼多個版本時取今天有效者；診斷類不比對（ICD 碼偶與健保碼同字串）
+- 院內自訂碼（如 `L0109`）與健保碼沒有對照表，對不上
+- 更新健保檔：`build.py --fetch-nhi`
+
 ## 更新資料
 
 主檔由 skill `nephdb-dictionary-update` 每月重跑產生，**不需要手動複製 CSV 過來**。
 主檔更新後直接重跑：
 
 ```bash
-uv run --no-project --with duckdb python3 build.py
+uv run --no-project --with duckdb python3 build.py --fetch-nhi
 ```
 
 即重新產生 `data.js`。

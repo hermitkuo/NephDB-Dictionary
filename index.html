@@ -4,122 +4,241 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>代碼速查 · nephDB code dictionary</title>
+<script>
+  // 先決定主題再繪製，避免閃一下：使用者選過 → 用選過的；否則跟系統
+  (function(){
+    try{
+      var t = localStorage.getItem('nephdict-theme');
+      if (t !== 'light' && t !== 'dark')
+        t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    }catch(e){ document.documentElement.dataset.theme = 'light'; }
+  })();
+</script>
 <style>
-  :root{
-    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
-    --txt:#e6e9ef; --muted:#9aa3b2; --dim:#7b8494; --accent:#4f8cff;
-    --hit:#ffd54a; --star:#c9a84a;
-    --tag-lab:#3fc9b8; --tag-exam:#a394ec; --tag-drug:#f2788c; --tag-dx:#6aa3f0; --tag-dial:#eaa024; --tag-order:#8fb85a;
+  /* ---------- 主題 tokens ---------- */
+  :root, [data-theme="light"]{
+    color-scheme: light;
+    --bg:#eef1ee; --raise:#fafbfa; --sunk:#e2e7e2; --line:#cfd6d0; --line-strong:#9fa9a2;
+    --ink:#161a18; --muted:#4f5852; --faint:#5f6862;
+    --accent:#a33a14; --on-accent:#fff;
+    --mark-bg:#f4dc6a; --mark-ink:#161a18;
+    --t-lab:#0b6a62; --t-exam:#6d28d9; --t-drug:#be123c; --t-dx:#1d4ed8; --t-dial:#865100; --t-order:#3d660a; --t-nhi:#475569;
+    --shadow: 0 1px 0 rgba(20,40,30,.07);
   }
+  [data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#131615; --raise:#1b1f1d; --sunk:#0e100f; --line:#2c3330; --line-strong:#4f5a55;
+    --ink:#e4e9e5; --muted:#a3ada6; --faint:#8f9a93;
+    --accent:#e8845a; --on-accent:#1a120d;
+    --mark-bg:#7a6418; --mark-ink:#fff6d2;
+    --t-lab:#5eead4; --t-exam:#c4b5fd; --t-drug:#fda4af; --t-dx:#93c5fd; --t-dial:#fcd34d; --t-order:#bef264; --t-nhi:#cbd5e1;
+    --shadow: 0 1px 0 rgba(0,0,0,.4);
+  }
+
   *{box-sizing:border-box}
-  /* 鍵盤導航可見 focus ring（a11y）*/
-  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
-  html,body{margin:0;height:100%}
-  body{background:var(--bg);color:var(--txt);
-    font:15px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;}
-  header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,var(--bg) 70%,transparent);
-    padding:18px 20px 12px;backdrop-filter:blur(6px)}
-  .wrap{max-width:920px;margin:0 auto}
-  h1{font-size:16px;margin:0 0 10px;font-weight:600;color:var(--muted);letter-spacing:.04em}
-  h1 b{color:var(--txt)}
-  .searchbar{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);
-    border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
-  .searchbar:focus-within{border-color:var(--accent)}
-  #q{flex:1;background:transparent;border:0;outline:0;color:var(--txt);font-size:18px}
-  #q::placeholder{color:var(--dim)}
-  .ico{color:var(--muted);font-size:18px}
-  #clear{cursor:pointer;color:var(--muted);border:0;background:transparent;font-size:18px;padding:2px 6px;border-radius:6px}
-  #clear:hover{background:var(--panel2);color:var(--txt)}
-  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
-  .chip{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--muted);
-    padding:4px 11px;border-radius:999px;font-size:13px;user-select:none}
-  .chip.on{color:#fff;border-color:transparent}
-  .chip kbd{font:11px ui-monospace,Menlo,monospace;opacity:.7;padding:0 4px;border:1px solid currentColor;
-    border-radius:4px;margin-left:2px}
-  .chip.on[data-t="all"]{background:var(--accent)}
-  .chip.on[data-t="檢驗"]{background:var(--tag-lab)}
-  .chip.on[data-t="檢查"]{background:var(--tag-exam)}
-  .chip.on[data-t="藥物"]{background:var(--tag-drug)}
-  .chip.on[data-t="診斷"]{background:var(--tag-dx)}
-  .chip.on[data-t="透析中給藥"]{background:var(--tag-dial)}
-  .chip.on[data-t="醫令"]{background:var(--tag-order)}
-  .meta{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
-  main{max-width:920px;margin:0 auto;padding:6px 20px 80px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-    padding:12px 14px;margin:8px 0;display:flex;gap:14px;align-items:flex-start}
-  .card:hover{border-color:#3a4150}
-  .codecol{min-width:120px;flex-shrink:0}
-  .code{font:600 16px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--txt);
-    cursor:pointer;display:inline-block;word-break:break-all}
-  .code:hover{color:var(--accent)}
-  .sys{font-size:11px;color:var(--muted);margin-top:2px}
-  .body{flex:1;min-width:0}
-  .name{font-size:16px;font-weight:600}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);
+    font:15px/1.55 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+    transition:background-color .25s ease, color .25s ease;}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button{font:inherit;color:inherit}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .mono{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace}
+
+  /* ---------- 頁首 ---------- */
+  header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid transparent;
+    transition:border-color .2s ease, background-color .25s ease}
+  header.scrolled{border-bottom-color:var(--line)}
+  .wrap{max-width:900px;margin:0 auto;padding:0 20px}
+  .top{display:flex;align-items:baseline;gap:12px;padding:20px 0 6px}
+  h1{margin:0;font:600 24px/1.2 "Iowan Old Style","Songti TC","Noto Serif TC",Georgia,serif;letter-spacing:.02em}
+  .sub{color:var(--muted);font-size:13px}
+  .tools{margin-left:auto;display:flex;gap:4px;align-self:center}
+  .iconbtn{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line);
+    background:var(--raise);border-radius:8px;cursor:pointer;color:var(--muted);
+    transition:transform .12s ease, color .15s ease, border-color .15s ease}
+  .iconbtn:hover{color:var(--ink);border-color:var(--line-strong)}
+  .iconbtn:active{transform:scale(.92)}
+  .iconbtn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  /* 主題鈕：太陽/月亮交替旋入 */
+  #theme .sun,#theme .moon{transition:transform .35s cubic-bezier(.3,1.4,.5,1), opacity .2s ease;transform-origin:center}
+  [data-theme="light"] #theme .moon{opacity:0;transform:rotate(-70deg) scale(.5)}
+  [data-theme="dark"]  #theme .sun {opacity:0;transform:rotate(70deg) scale(.5)}
+  #theme svg{overflow:visible}
+  #dice.roll svg{animation:roll .45s cubic-bezier(.3,1.3,.5,1)}
+  @keyframes roll{from{transform:rotate(-200deg) scale(.7)}to{transform:none}}
+
+  /* 搜尋列：底線式，像在索引簿上寫字 */
+  .searchbar{display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--ink);padding:8px 2px 6px;margin-top:6px}
+  .searchbar svg{width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;flex-shrink:0}
+  #q{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--ink);font-size:20px;padding:4px 0}
+  #q::placeholder{color:var(--faint)}
+  #q::-webkit-search-cancel-button{display:none}
+  #clear{border:0;background:transparent;cursor:pointer;color:var(--muted);padding:6px 8px;border-radius:6px;font-size:13px}
+  #clear:hover{background:var(--sunk);color:var(--ink)}
+  .hint{color:var(--muted);font-size:12.5px;margin:7px 0 0;display:flex;flex-wrap:wrap;gap:4px 10px}
+  .hint button{border:0;background:none;padding:0;cursor:pointer;color:var(--muted);text-decoration:underline dotted;text-underline-offset:3px}
+  .hint button:hover{color:var(--accent)}
+  kbd{font:11.5px ui-monospace,Menlo,monospace;border:1px solid var(--line-strong);box-shadow:inset 0 -1px 0 var(--line-strong);
+    border-radius:3px;padding:0 4px;color:var(--muted);background:var(--raise)}
+
+  /* 類別分頁：附即時筆數 */
+  .tabs{display:flex;gap:2px;flex-wrap:wrap;margin:12px 0 0;padding-bottom:10px}
+  .tab{position:relative;border:0;background:transparent;cursor:pointer;color:var(--muted);
+    padding:7px 10px 8px;border-radius:6px;font-size:14px;display:flex;align-items:center;gap:6px;
+    transition:color .15s ease, background-color .15s ease, transform .1s ease}
+  .tab:hover{color:var(--ink);background:var(--sunk)}
+  .tab:active{transform:translateY(1px)}
+  .tab .sw{width:8px;height:8px;border-radius:2px;background:var(--c,var(--ink));transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+  .tab .n{font:12px ui-monospace,Menlo,monospace;color:var(--faint);min-width:1ch;transition:color .2s}
+  .tab .n.zero{text-decoration:line-through;text-decoration-color:var(--line-strong)}
+  .tab[aria-pressed="true"]{color:var(--ink);font-weight:600}
+  .tab[aria-pressed="true"] .sw{transform:scale(1.35) rotate(45deg)}
+  .tab[aria-pressed="true"]::after{content:"";position:absolute;left:10px;right:10px;bottom:1px;height:2px;
+    background:var(--c,var(--ink));border-radius:2px;animation:grow .22s ease-out}
+  @keyframes grow{from{transform:scaleX(0)}}
+  .tab.bump .n{animation:bump .3s ease}
+  @keyframes bump{40%{color:var(--accent);transform:translateY(-2px)}}
+
+  /* 類別色（文字＋色塊，不只靠顏色） */
+  [data-t="檢驗"]{--c:var(--t-lab)} [data-t="檢查"]{--c:var(--t-exam)} [data-t="藥物"]{--c:var(--t-drug)}
+  [data-t="診斷"]{--c:var(--t-dx)} [data-t="透析中給藥"]{--c:var(--t-dial)} [data-t="醫令"]{--c:var(--t-order)} [data-t="健保"]{--c:var(--t-nhi)}
+
+  /* ---------- 結果列 ---------- */
+  main{max-width:900px;margin:0 auto;padding:4px 20px 80px}
+  .meta{display:flex;justify-content:space-between;color:var(--faint);font-size:12.5px;padding:10px 2px 6px;border-bottom:1px solid var(--line)}
+  .row{position:relative;display:grid;grid-template-columns:9.5rem 1fr auto;gap:4px 16px;align-items:start;
+    padding:12px 10px 12px 14px;border-bottom:1px solid var(--line);outline:0;
+    transition:background-color .15s ease}
+  .row::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:2px;
+    background:var(--c);opacity:.55;transform:scaleY(.45);transition:transform .2s ease, opacity .2s ease}
+  .row:hover,.row.sel{background:var(--raise)}
+  .row:hover::before,.row.sel::before{transform:none;opacity:1}
+  .row.sel{box-shadow:inset 0 0 0 1px var(--line-strong)}
+
+  /* 代碼標籤：點了會「蓋章」 */
+  .code{font:600 15px/1.3 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--ink);
+    background:var(--raise);border:1px solid var(--line-strong);border-radius:4px;padding:3px 7px;
+    cursor:pointer;display:inline-block;max-width:100%;word-break:break-all;text-align:left;box-shadow:var(--shadow);
+    transition:transform .1s ease, border-color .15s ease, color .15s ease}
+  .code:hover{border-color:var(--ink)}
+  .code:active{transform:scale(.94) rotate(-1deg)}
+  .code.done{color:var(--accent);border-color:var(--accent);animation:stamp .35s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes stamp{0%{transform:scale(1.15) rotate(-4deg)}100%{transform:none}}
+  .sys{font-size:11.5px;color:var(--faint);margin-top:4px}
+  .body{min-width:0}
+  .name{font-size:16px;font-weight:600;line-height:1.4}
   .alias{font-size:13px;color:var(--muted);margin-top:2px;word-break:break-word}
-  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
-  .tag{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--panel2);color:var(--muted)}
-  .tag.type{color:#0b0e13;font-weight:600}
-  .tag.type.檢驗{background:var(--tag-lab)} .tag.type.檢查{background:var(--tag-exam)}
-  .tag.type.藥物{background:var(--tag-drug)} .tag.type.診斷{background:var(--tag-dx)}
-  .tag.type.透析中給藥{background:var(--tag-dial)} .tag.type.醫令{background:var(--tag-order)}
-  .freq{letter-spacing:1px;color:var(--star)}
-  mark{background:transparent;color:var(--hit);font-weight:700}
-  .empty{color:var(--muted);text-align:center;padding:60px 20px}
-  .hint{color:var(--dim);font-size:13px;text-align:center;padding:8px}
-  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--accent);
-    color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:14px}
-  .toast.show{opacity:1}
-  footer{max-width:920px;margin:0 auto;padding:0 20px 40px;color:#5e667a;font-size:12px}
+  .nhi{font-size:13px;color:var(--ink);margin-top:4px;word-break:break-word}
+  .nhi b{font-size:11px;font-weight:600;color:var(--t-nhi);border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-right:6px;letter-spacing:.05em}
+  .nhi .pt{color:var(--muted);font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  .alias.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .more{border:0;background:none;padding:0;margin-top:2px;cursor:pointer;color:var(--accent);font-size:12.5px}
+  .tags{display:flex;gap:2px 0;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)}
+  .type{color:var(--c);font-weight:600;letter-spacing:.04em}
+  .tags span+span::before{content:"\00a0·\00a0";color:var(--faint)}
+
+  /* 常用程度：訊號格 */
+  .meter{display:flex;align-items:flex-end;gap:2px;height:16px;padding-top:3px}
+  .meter i{width:4px;border-radius:1px;background:var(--line);transition:background-color .2s}
+  .meter i:nth-child(1){height:5px}.meter i:nth-child(2){height:7px}.meter i:nth-child(3){height:10px}
+  .meter i:nth-child(4){height:13px}.meter i:nth-child(5){height:16px}
+  .meter i.on{background:var(--c)}
+
+  mark{background:linear-gradient(transparent 12%, var(--mark-bg) 12%, var(--mark-bg) 90%, transparent 90%);
+    color:var(--mark-ink);padding:0 1px;border-radius:2px}
+
+  .empty{text-align:center;padding:56px 20px;color:var(--muted)}
+  .empty p{margin:0 0 14px}
+  .empty .try{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .empty .try button{border:1px solid var(--line-strong);background:var(--raise);border-radius:4px;
+    padding:4px 10px;cursor:pointer;font:13px ui-monospace,Menlo,monospace;transition:transform .1s}
+  .empty .try button:hover{border-color:var(--ink)}
+  .empty .try button:active{transform:scale(.95)}
+  .cap{color:var(--faint);font-size:13px;text-align:center;padding:14px}
+  footer{max-width:900px;margin:0 auto;padding:0 20px 40px;color:var(--faint);font-size:12px}
+
+  /* 換結果時的進場（只在切類別／隨機時，打字不動） */
+  .enter .row{animation:rise .32s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(var(--i,0) * 22ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}}
+
+  @media (max-width:640px){
+    .row{grid-template-columns:1fr auto}
+    .row .codecol{grid-column:1 / -1}
+    .top{flex-wrap:wrap}
+    .sub{order:3;width:100%}
+    #q{font-size:18px}
+    .hint .keys{display:none}
+    .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:8px;padding-bottom:6px}
+    .tabs::-webkit-scrollbar{display:none}
+    .tab{white-space:nowrap;flex-shrink:0}
+    .top{padding-top:14px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
 </style>
 </head>
 <body>
-<header>
+<header id="hdr">
   <div class="wrap">
-    <h1><b>代碼速查</b> · nephDB code dictionary</h1>
-    <div class="searchbar">
-      <span class="ico">🔍</span>
-      <input id="q" type="search" autocomplete="off" autofocus
-        placeholder="輸入代碼或名稱… 開頭打 lab / dx / drug / exam / order 可先篩類別（例：lab cre）">
-      <button id="clear" title="清除 (Esc)" hidden>✕</button>
+    <div class="top">
+      <h1>代碼速查</h1>
+      <span class="sub" id="sub">nephDB code dictionary</span>
+      <div class="tools">
+        <button class="iconbtn" id="dice" title="隨手翻一筆" aria-label="隨手翻一筆">
+          <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+        </button>
+        <button class="iconbtn" id="theme" title="切換亮／暗" aria-label="切換亮暗主題">
+          <svg viewBox="0 0 24 24">
+            <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g>
+            <g class="moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></g>
+          </svg>
+        </button>
+      </div>
     </div>
-    <div class="filters" id="filters">
-      <span class="chip on" data-t="all">全部</span>
-      <span class="chip" data-t="檢驗">檢驗 <kbd>lab</kbd></span>
-      <span class="chip" data-t="檢查">檢查 <kbd>exam</kbd></span>
-      <span class="chip" data-t="藥物">藥物 <kbd>drug</kbd></span>
-      <span class="chip" data-t="診斷">診斷 <kbd>dx</kbd></span>
-      <span class="chip" data-t="透析中給藥">透析中給藥 <kbd>dialysis</kbd></span>
-      <span class="chip" data-t="醫令">醫令 <kbd>order</kbd></span>
-      <span class="meta" id="meta">載入中…</span>
+    <label class="searchbar" for="q">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
+        aria-label="搜尋代碼或名稱" aria-controls="results"
+        placeholder="代碼或名稱，例如 L0109、amlo bena、N18.6">
+      <button id="clear" type="button" hidden>清除</button>
+    </label>
+    <div class="hint">
+      <span>開頭加 <button data-ins="lab ">lab</button> <button data-ins="exam ">exam</button> <button data-ins="drug ">drug</button> <button data-ins="dx ">dx</button> <button data-ins="order ">order</button> <button data-ins="nhi ">nhi</button> 先篩類別</span>
+      <span class="keys"><kbd>/</kbd> 搜尋　<kbd>↑</kbd><kbd>↓</kbd> 選列　<kbd>Enter</kbd> 複製代碼</span>
     </div>
+    <div class="tabs" id="tabs" role="toolbar" aria-label="類別篩選"></div>
   </div>
 </header>
-<main id="results"></main>
-<footer>點代碼即可複製 · 資料來源 code_dictionary.csv · 全離線、本機搜尋</footer>
-<div class="toast" id="toast"></div>
+<main>
+  <div class="meta"><span id="meta" aria-live="polite">載入中…</span><span id="ms"></span></div>
+  <div id="results"></div>
+</main>
+<footer>點代碼即複製 · 常用程度依同類別使用量分五等 · 全離線、本機搜尋<br>健保代碼／名稱／點數：衛生福利部中央健康保險署「醫療服務給付項目及支付標準」，依政府資料開放授權條款第1版使用</footer>
+<div class="vh" id="live" aria-live="assertive"></div>
 
 <script src="data.js"></script>
 <script>
 (function(){
   const DICT = window.DICT || [];
-  const TYPES = ["檢驗","檢查","藥物","診斷","透析中給藥","醫令"];
+  const TYPES = ["檢驗","檢查","藥物","診斷","透析中給藥","醫令","健保"];
   const RENDER_CAP = 300;
 
   // ---- 預先計算搜尋欄位（lowercase），加速每次查詢 ----
   for (const e of DICT){
     e._c = e.c.toLowerCase();
     e._n = e.n.toLowerCase();
-    e._a = (e.a||[]).map(s=>s.toLowerCase());
+    e._a = (e.a||[]).concat(e.hz?[e.hz]:[], e.he?[e.he]:[]).map(s=>s.toLowerCase());
   }
 
-  const $q = document.getElementById('q');
-  const $results = document.getElementById('results');
-  const $meta = document.getElementById('meta');
-  const $clear = document.getElementById('clear');
-  const $toast = document.getElementById('toast');
-  let chipFilter = 'all';   // 由 chip 點選的篩選（輸入框前綴關鍵字會覆蓋它）
+  const $ = id => document.getElementById(id);
+  const $q=$('q'), $results=$('results'), $meta=$('meta'), $ms=$('ms'), $clear=$('clear'), $tabs=$('tabs'), $live=$('live');
+  let chipFilter = 'all';   // 由分頁點選的篩選（輸入框前綴關鍵字會覆蓋它）
+  let sel = -1;             // 鍵盤選取的列
 
-  // 輸入框前綴關鍵字 → 類別（打 "lab cre" 即先篩檢驗再查 cre，免點選）
+  // 輸入框前綴關鍵字 → 類別（打 "lab cre" 即先篩檢驗再查 cre）
   // 值為類別陣列；drug 同時涵蓋「藥物」與「透析中給藥」
   const DRUGS = ['藥物','透析中給藥'];
   const PREFIX = {
@@ -129,11 +248,18 @@
     exam:['檢查'], exams:['檢查'], 檢查:['檢查'],
     dial:['透析中給藥'], dialysis:['透析中給藥'], 透析:['透析中給藥'],
     order:['醫令'], orders:['醫令'], 醫令:['醫令'],
+    nhi:['健保'], 健保:['健保'],
     all:'all', 全部:'all'
   };
 
+  // ---- 分頁（含即時筆數）----
+  $tabs.innerHTML = ['all', ...TYPES].map(t =>
+    `<button class="tab" type="button" data-t="${t}" aria-pressed="false">` +
+    (t==='all' ? '' : '<span class="sw" aria-hidden="true"></span>') +
+    `${t==='all'?'全部':t}<span class="n mono"></span></button>`).join('');
+  const tabEls = [...$tabs.querySelectorAll('.tab')];
+
   // 密度受限的子序列：t 的字元依序出現在 s 中，且涵蓋區間夠緊湊
-  // （英文錯字/缺字容忍，但不會在長句子裡亂湊出誤匹配）
   function subseqTight(s, t){
     let first=-1, last=-1, i=0;
     for (let j=0; j<s.length && i<t.length; j++){
@@ -157,15 +283,12 @@
     return s;
   }
 
+  // 回傳篩選後結果＋各類別命中數（分頁上的數字）
   function search(tokens, filter){
-    const out = [];
+    const out = [], counts = {all:0};
     for (const e of DICT){
-      if (filter!=='all' && filter.indexOf(e.t)<0) continue;
-      let score;
-      if (tokens.length===0){
-        score = 0; // 空查詢：依預設熱門排序
-      } else {
-        score = 0;
+      let score = 0;
+      if (tokens.length){
         let ok = true;
         for (const t of tokens){
           const ts = tokenScore(e, t);
@@ -174,12 +297,13 @@
         }
         if (!ok) continue;
       }
-      // 常用程度做次要排序；同分維持 data.js 預排順序（已依記錄數排好，sort 為穩定排序）
-      score += (e.f||0)*6;
-      out.push([score, e]);
+      counts[e.t] = (counts[e.t]||0) + 1; counts.all++;
+      if (filter!=='all' && filter.indexOf(e.t)<0) continue;
+      // 常用程度做次要排序；同分維持 data.js 預排順序（已依使用量排好，sort 為穩定排序）
+      out.push([score + (e.f||0)*6, e]);
     }
     out.sort((a,b)=> b[0]-a[0]);
-    return out;
+    return {out, counts};
   }
 
   function hl(text, tokens){
@@ -202,117 +326,193 @@
     if (open) res+='</mark>';
     return res;
   }
-  function esc(s){ return s.replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function fmt(n){ return (n||0).toLocaleString('en-US'); }
+  function meter(f){
+    let h=''; for (let i=1;i<=5;i++) h += `<i class="${i<=f?'on':''}"></i>`;
+    return `<span class="meter" title="常用程度 ${f}/5" aria-label="常用程度 ${f}/5">${h}</span>`;
+  }
 
-  function freqStars(f){ return '★'.repeat(f) + '☆'.repeat(5-f); }
+  // 院內代碼對上健保支付標準：列出健保正式名稱（與院內名稱相同就不重複）＋支付點數
+  function nhiLine(e, tokens){
+    if (!e.hz && !e.he) return '';
+    const known = new Set([e.n, ...(e.a||[])]);
+    const names = [e.hz, e.he].filter(x => x && !known.has(x)).map(x => hl(x, tokens));
+    return `<div class="nhi"><b>健保</b>${names.join(' · ')}${names.length?' ':''}<span class="pt">${esc(e.hp||'')} 點</span></div>`;
+  }
 
-  function render(matches, tokens){
+  const EXAMPLES = ['L0109','amlo bena','N18.6','lab hb','order 58029C','fibroscan'];
+  let lastMatches = [];
+
+  function render(matches, tokens, animate){
+    lastMatches = matches;
+    sel = -1;
     const total = matches.length;
     const shown = Math.min(total, RENDER_CAP);
+    $results.classList.toggle('enter', !!animate);
     if (total===0){
-      $results.innerHTML = '<div class="empty">查無結果</div>';
+      $results.innerHTML = `<div class="empty"><p>這本字典裡翻不到「${esc($q.value.trim())}」</p>
+        <p>換個縮寫或代碼試試看：</p><div class="try">${EXAMPLES.map(x=>`<button type="button" data-try="${x}">${x}</button>`).join('')}</div></div>`;
       $meta.textContent = '0 筆';
       return;
     }
     let html='';
     for (let i=0;i<shown;i++){
       const e = matches[i][1];
-      const sys = e.s ? `<div class="sys">${esc(e.s)}</div>` : '';
-      const alias = (e.a&&e.a.length) ? `<div class="alias">${hl(e.a.join(' · '), tokens)}</div>` : '';
-      const extra = [];
-      if (e.atc) extra.push(`<span class="tag">ATC ${esc(e.atc)}</span>`);
-      if (e.dc) extra.push(`<span class="tag">${esc(e.dc)}</span>`);
-      if (e.sp) extra.push(`<span class="tag">${esc(e.sp)}</span>`);
-      if (e.u) extra.push(`<span class="tag">${esc(e.u)}</span>`);
-      const doms = (e.d&&e.d.length) ? `<span class="tag">${esc(e.d.join('/'))}</span>` : '';
-      html += `<div class="card">
+      const aliasTxt = (e.a&&e.a.length) ? e.a.join(' · ') : '';
+      const long = e.a && e.a.length > 8;
+      const alias = aliasTxt ? `<div class="alias${long?' clamp':''}">${hl(aliasTxt, tokens)}</div>` +
+        (long ? `<button class="more" type="button">展開 ${e.a.length} 個別名</button>` : '') : '';
+      const tags = [`<span class="type">${e.t}</span>`];
+      if (e.d&&e.d.length) tags.push(`<span>${esc(e.d.join(' / '))}</span>`);
+      if (e.atc) tags.push(`<span>ATC ${esc(e.atc)}</span>`);
+      if (e.dc) tags.push(`<span>${esc(e.dc)}</span>`);
+      if (e.sp) tags.push(`<span>${esc(e.sp)}</span>`);
+      if (e.u) tags.push(`<span>${esc(e.u)}</span>`);
+      if (e.t==='健保' && e.hp) tags.push(`<span>${esc(e.hp)} 點</span>`);
+      html += `<div class="row" data-t="${e.t}" data-i="${i}" style="--i:${Math.min(i,14)}">
         <div class="codecol">
-          <span class="code" data-copy="${esc(e.c)}" title="點擊複製">${hl(e.c, tokens)}</span>
-          ${sys}
+          <button class="code" type="button" data-copy="${esc(e.c)}" title="點一下複製">${hl(e.c, tokens)}</button>
+          ${e.s ? `<div class="sys">${esc(e.s)}</div>` : ''}
         </div>
         <div class="body">
           <div class="name">${hl(e.n, tokens)}</div>
           ${alias}
-          <div class="tags">
-            <span class="tag type ${e.t}">${e.t}</span>
-            ${doms}
-            ${extra.join('')}
-            <span class="tag freq" title="同類別常用程度 1–5">${freqStars(e.f)}</span>
-          </div>
+          ${nhiLine(e, tokens)}
+          <div class="tags">${tags.join('')}</div>
         </div>
+        ${meter(e.f||0)}
       </div>`;
     }
     $results.innerHTML = html +
-      (total>shown ? `<div class="hint">僅顯示前 ${shown} 筆，請輸入更精確的關鍵字（共 ${fmt(total)} 筆符合）</div>` : '');
+      (total>shown ? `<div class="cap">先列前 ${shown} 筆；共 ${fmt(total)} 筆符合，再多打幾個字會更準</div>` : '');
     $meta.textContent = `${fmt(total)} 筆`;
   }
-  function fmt(n){ return (n||0).toLocaleString('en-US'); }
 
-  function syncChips(filter){
-    for (const c of document.querySelectorAll('.chip')){
-      const t = c.dataset.t;
-      const on = filter==='all' ? t==='all' : filter.indexOf(t)>=0;
-      c.classList.toggle('on', on);
+  const prevCounts = {};
+  function syncTabs(filter, counts){
+    for (const el of tabEls){
+      const t = el.dataset.t;
+      el.setAttribute('aria-pressed', filter==='all' ? t==='all' : filter.indexOf(t)>=0);
+      const n = counts[t]||0, $n = el.querySelector('.n');
+      if (prevCounts[t]!==undefined && prevCounts[t]!==n){
+        el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+      }
+      prevCounts[t] = n;
+      $n.textContent = fmt(n); $n.classList.toggle('zero', n===0);
     }
   }
 
-  // 解析輸入：若第一個詞是前綴關鍵字(lab/dx/drug/exam/dialysis/order)，取為類別篩選並移除該詞
+  // 解析輸入：若第一個詞是前綴關鍵字，取為類別篩選並移除該詞
   function parseQuery(){
     let tokens = $q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let filter = chipFilter;
-    let prefixed = false;
     if (tokens.length && Object.prototype.hasOwnProperty.call(PREFIX, tokens[0])){
       filter = PREFIX[tokens[0]];
       tokens = tokens.slice(1);
-      prefixed = true;
     }
-    return { tokens, filter, prefixed };
+    return { tokens, filter };
   }
 
   let raf=0;
-  function run(){
+  function run(animate){
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(()=>{
       const { tokens, filter } = parseQuery();
-      syncChips(filter);
       const t0 = performance.now();
-      const matches = search(tokens, filter);
-      render(matches, tokens);
+      const { out, counts } = search(tokens, filter);
+      syncTabs(filter, counts);
+      render(out, tokens, animate);
       $clear.hidden = !$q.value;
-      const ms = (performance.now()-t0).toFixed(0);
-      $meta.title = `搜尋 ${ms} ms`;
+      $ms.textContent = `${(performance.now()-t0).toFixed(0)} ms`;
     });
   }
 
-  $q.addEventListener('input', run);
-  $q.addEventListener('keydown', e=>{ if(e.key==='Escape'){ $q.value=''; run(); } });
-  $clear.addEventListener('click', ()=>{ $q.value=''; $q.focus(); run(); });
+  // ---- 複製：代碼標籤原地蓋章 ----
+  function copyCode(btn){
+    const text = btn.dataset.copy;
+    const done = ()=>{
+      btn.classList.remove('done'); void btn.offsetWidth; btn.classList.add('done');
+      const orig = btn.innerHTML;
+      btn.textContent = '已複製 ✓';
+      clearTimeout(btn._t);
+      btn._t = setTimeout(()=>{ btn.innerHTML = orig; btn.classList.remove('done'); }, 900);
+      $live.textContent = '已複製 ' + text;
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
+  }
 
-  document.getElementById('filters').addEventListener('click', e=>{
-    const chip = e.target.closest('.chip'); if(!chip) return;
-    chipFilter = chip.dataset.t==='all' ? 'all' : [chip.dataset.t];
+  // ---- 鍵盤選列 ----
+  function rows(){ return $results.querySelectorAll('.row'); }
+  function select(i){
+    const r = rows(); if (!r.length) return;
+    if (sel>=0 && r[sel]) r[sel].classList.remove('sel');
+    sel = Math.max(0, Math.min(i, r.length-1));
+    r[sel].classList.add('sel');
+    r[sel].scrollIntoView({block:'nearest'});
+  }
+
+  $q.addEventListener('input', ()=>run(false));
+  $q.addEventListener('keydown', e=>{
+    if (e.key==='ArrowDown'){ e.preventDefault(); select(sel+1); }
+    else if (e.key==='ArrowUp'){ e.preventDefault(); if (sel>0) select(sel-1); }
+    else if (e.key==='Enter'){ const r=rows(); const b=(r[sel>=0?sel:0]||{}).querySelector?.('.code'); if (b) copyCode(b); }
+    else if (e.key==='Escape'){ if ($q.value){ $q.value=''; run(false); } }
+  });
+  document.addEventListener('keydown', e=>{
+    if (e.key==='/' && document.activeElement!==$q){ e.preventDefault(); $q.focus(); $q.select(); }
+  });
+  $clear.addEventListener('click', ()=>{ $q.value=''; $q.focus(); run(true); });
+
+  $tabs.addEventListener('click', e=>{
+    const tab = e.target.closest('.tab'); if(!tab) return;
+    chipFilter = tab.dataset.t==='all' ? 'all' : [tab.dataset.t];
     // 若輸入框開頭是前綴關鍵字，移除它以免覆蓋此次點選
     const m = $q.value.match(/^\s*(\S+)(\s+|$)/);
     if (m && Object.prototype.hasOwnProperty.call(PREFIX, m[1].toLowerCase()))
       $q.value = $q.value.slice(m[0].length);
-    run();
+    run(true);
+  });
+
+  document.querySelector('.hint').addEventListener('click', e=>{
+    const b = e.target.closest('[data-ins]'); if(!b) return;
+    const rest = $q.value.replace(/^\s*(\S+)(\s+|$)/, (m0,w)=> Object.prototype.hasOwnProperty.call(PREFIX, w.toLowerCase()) ? '' : m0);
+    $q.value = b.dataset.ins + rest; $q.focus(); run(true);
   });
 
   $results.addEventListener('click', e=>{
-    const el = e.target.closest('.code'); if(!el) return;
-    const text = el.dataset.copy;
-    navigator.clipboard?.writeText(text).then(()=>showToast('已複製 '+text))
-      .catch(()=>showToast('已複製 '+text));
+    const code = e.target.closest('.code'); if (code) return copyCode(code);
+    const more = e.target.closest('.more');
+    if (more){ const a = more.previousElementSibling; a.classList.remove('clamp'); more.remove(); return; }
+    const tr = e.target.closest('[data-try]');
+    if (tr){ $q.value = tr.dataset.try; $q.focus(); run(true); }
   });
-  let toastT=0;
-  function showToast(msg){
-    $toast.textContent=msg; $toast.classList.add('show');
-    clearTimeout(toastT); toastT=setTimeout(()=>$toast.classList.remove('show'),1200);
-  }
+
+  // ---- 隨手翻 ----
+  const $dice = $('dice');
+  $dice.addEventListener('click', ()=>{
+    const pool = DICT.filter(e=>(e.f||0)>=3 && (chipFilter==='all' || chipFilter.indexOf(e.t)>=0));
+    if (!pool.length) return;
+    const e = pool[Math.floor(Math.random()*pool.length)];
+    $q.value = e.c;
+    $dice.classList.remove('roll'); void $dice.offsetWidth; $dice.classList.add('roll');
+    run(true);
+  });
+
+  // ---- 主題 ----
+  $('theme').addEventListener('click', ()=>{
+    const next = document.documentElement.dataset.theme==='dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try{ localStorage.setItem('nephdict-theme', next); }catch(e){}
+  });
+
+  // 捲動後頁首加細線
+  const $hdr = $('hdr');
+  addEventListener('scroll', ()=> $hdr.classList.toggle('scrolled', scrollY>4), {passive:true});
 
   // 初始
-  $meta.textContent = `${fmt(DICT.length)} 個代碼`;
-  run();
+  $('sub').textContent = `nephDB · ${fmt(DICT.length)} 個代碼`;
+  run(true);
 })();
 </script>
 </body>

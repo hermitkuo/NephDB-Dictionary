@@ -5,12 +5,17 @@
 名稱去重並標記主要名稱(is_primary_name=1)。每月重跑 nephDB-codedict 後重跑本檔即可。
 
 另併入「醫令」類：門診／急診／住院醫令檔的 醫令院內碼＋醫令名稱 去重（需 duckdb）。
+另併入健保署「醫療服務給付項目及支付標準」：代碼相同者附上健保中文／英文名稱與支付點數；
+院內資料沒出現的健保代碼另列為「健保」類。更新健保檔：加 --fetch-nhi。
 
-用法：uv run --no-project --with duckdb python3 build.py
+用法：uv run --no-project --with duckdb python3 build.py [--fetch-nhi]
 """
 import csv
 import json
 import os
+import sys
+import urllib.request
+from datetime import date
 from collections import defaultdict
 from pathlib import Path
 
@@ -39,6 +44,67 @@ ORDER_SOURCES = [  # (檔名, 代碼欄, 來源標籤)
     ("LLM_急診醫令檔.csv", "醫令院內碼", "急診"),
     ("CKD_住院醫令.csv", "醫令代碼", "住院"),
 ]
+
+# 健保署 醫療服務給付項目及支付標準（data.gov.tw 174450，政府資料開放授權第1版，每日更新）
+NHI_CSV = Path(os.environ.get("NEPHDB_NHI", _HERE.parent / "健保支付標準_診療項目.csv"))
+NHI_URL = "https://info.nhi.gov.tw/api/iode0000s01/Dataset?rId=A21030000I-D20021-001"
+NHI_TYPES = {"醫令", "檢查", "檢驗"}  # 只比對這些類別（ICD 碼與健保碼偶有同字串，不比）
+
+
+def fetch_nhi():
+    tmp = NHI_CSV.with_suffix(".tmp")
+    urllib.request.urlretrieve(NHI_URL, tmp)
+    with open(tmp, encoding="utf-8-sig") as f:
+        head = f.readline()
+    if "診療項目代碼" not in head:
+        tmp.unlink()
+        sys.exit(f"健保檔格式不符，未覆蓋：{head[:80]}")
+    tmp.replace(NHI_CSV)
+    print(f"nhi    : 已下載 -> {NHI_CSV}")
+
+
+def load_nhi():
+    """代碼 -> {zh, en, pt}；同代碼多列時取今天有效者，否則取生效起日最新者。"""
+    if not NHI_CSV.exists():
+        print(f"nhi    : 找不到 {NHI_CSV}，略過（可加 --fetch-nhi 下載）")
+        return {}
+    today = date.today().strftime("%Y%m%d")
+    best = {}
+    with open(NHI_CSV, encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            code = (r["診療項目代碼"] or "").strip()
+            if not code:
+                continue
+            start, end = r["生效起日"].strip(), r["生效迄日"].strip()
+            key = (start <= today <= end, start)
+            if code not in best or key > best[code][0]:
+                best[code] = (key, r)
+    out = {code: {"zh": r["中文項目名稱"].strip(), "en": r["英文項目名稱"].strip(),
+                  "pt": r["健保支付點數"].strip()} for code, (_, r) in best.items()}
+    print(f"nhi    : {len(out)} 個健保代碼 <- {NHI_CSV.name}")
+    return out
+
+
+def attach_nhi(entries, nhi):
+    """代碼相同 → 加 hz/he/hp 欄；院內沒有的健保碼 → 新增「健保」類。entries 為 (排序鍵, entry)。"""
+    used, hit = set(), 0
+    for _, e in entries:
+        if e["t"] in NHI_TYPES and e["c"] in nhi:
+            x = nhi[e["c"]]
+            e["hz"], e["hp"] = x["zh"], x["pt"]
+            if x["en"]:
+                e["he"] = x["en"]
+            used.add(e["c"])
+            hit += 1
+    extra = []
+    for code, x in nhi.items():
+        if code in used:
+            continue
+        e = {"t": "健保", "c": code, "s": "健保支付標準", "n": x["zh"] or x["en"],
+             "a": [x["en"]] if (x["en"] and x["zh"]) else [], "d": [], "f": 0, "hp": x["pt"]}
+        extra.append((-1, e))
+    print(f"nhi    : 院內代碼對上 {hit} 筆；另增健保類 {len(extra)} 筆")
+    return entries + extra
 
 
 def load_orders():
@@ -141,6 +207,9 @@ def main():
         entries.append((n_records, e))
 
     entries.extend(load_orders())
+    if "--fetch-nhi" in sys.argv:
+        fetch_nhi()
+    entries = attach_nhi(entries, load_nhi())
 
     # 預設排序：常用程度(freq) 高者在前，再依記錄數。
     # 記錄數／病人數只用來排序，不寫進 data.js（公開網頁不揭露院內使用量與小人數）。
